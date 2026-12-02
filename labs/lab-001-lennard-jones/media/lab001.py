@@ -28,8 +28,6 @@ class Lab001(Scene):
 
         def label(s, size=27, color=INK):
             return Text(s, font_size=size, color=color)
-        def formula(*parts, size=39):
-            return MathTex(*parts, font_size=size, color=INK).scale_to_fit_width(min(6.5, MathTex(*parts, font_size=size).width))
         def fit(mob, width=6.5):
             if mob.width > width:
                 mob.scale_to_fit_width(width)
@@ -58,9 +56,9 @@ class Lab001(Scene):
         caption = label("Two competing terms",30).move_to([0,4.75,0])
         eq = fit(MathTex(r"U^*(r^*)=4[",r"(r^*)^{-12}",r"-",r"(r^*)^{-6}",r"]",font_size=42,color=INK)).move_to([0,.8,0])
         eq[1].set_color(REP); eq[3].set_color(ATTR)
-        axes = Axes(x_range=[1,2.6,.4],y_range=[-1.2,1.2,.6],x_length=6,y_length=3.0, tips=False,axis_config={"color":MUTED,"stroke_width":1.4}).move_to([0,-2.2,0])
-        rep = axes.plot(lambda x:4*x**-12,x_range=[1.12,2.6],color=REP)
-        att = axes.plot(lambda x:-4*x**-6,x_range=[1.23,2.6],color=ATTR)
+        axes = Axes(x_range=[1,2.6,.4],y_range=[-4,4,2],x_length=6,y_length=3.0, tips=False,axis_config={"color":MUTED,"stroke_width":1.4}).move_to([0,-2.2,0])
+        rep = axes.plot(lambda x:4*x**-12,x_range=[1,2.6],color=REP)
+        att = axes.plot(lambda x:-4*x**-6,x_range=[1,2.6],color=ATTR)
         curve = axes.plot(lambda x:float(potential(x)),x_range=[1,2.6],color=INK)
         xy=VGroup(MathTex(r"r^*",color=MUTED,font_size=25).next_to(axes,RIGHT,buff=.1),MathTex(r"U^*",color=MUTED,font_size=25).next_to(axes,UP,buff=.1))
         minimum = Dot(axes.c2p(2**(1/6),-1),color=REP,radius=.065)
@@ -83,10 +81,11 @@ class Lab001(Scene):
         trace=VMobject(color=ATTR,stroke_width=2.5)
         trace.set_points_as_corners([ax.c2p(a,b) for a,b in zip(t[::5],r[::5])])
         marker=always_redraw(lambda:Dot(ax.c2p(clock.get_value(),distance()),radius=.065,color=REP))
-        self.play(Create(ax),Write(label("Distance vs. reduced time",24,MUTED).move_to([0,-3.6,0])))
+        trace_label = label("Distance vs. reduced time",24,MUTED).move_to([0,-3.6,0])
+        self.play(Create(ax),Write(trace_label),Create(trace))
         self.add(marker)
-        self.play(clock.animate.set_value(10),Create(trace),run_time=10,rate_func=linear)
-        self.play(FadeOut(ax),FadeOut(trace),FadeOut(marker),Transform(caption,label("Check the energy error",30).move_to(caption)))
+        self.play(clock.animate.set_value(10),run_time=10,rate_func=linear)
+        self.play(FadeOut(ax),FadeOut(trace),FadeOut(marker),FadeOut(trace_label),Transform(caption,label("Check the energy error",30).move_to(caption)))
         values=VGroup(label(f"dt = 0.002    {100*error.max():.6f}%",31),label(f"dt = 0.001    {100*error2.max():.6f}%",31),label(f"{reduction:.2f}% less maximum error",35,ATTR)).arrange(DOWN,buff=.5).move_to([0,-.4,0])
         self.play(LaggedStart(*[Write(m) for m in values],lag_ratio=.5),run_time=4); self.wait(2)
         self.play(FadeOut(values),Transform(caption,label("Reproduce it yourself",32).move_to(caption)))
