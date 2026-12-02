@@ -1,0 +1,26 @@
+name: LAB-001 numerical checks
+on:
+  push:
+    paths:
+      - 'labs/lab-001-lennard-jones/**'
+      - '.github/workflows/lab-001.yml'
+  pull_request:
+    paths:
+      - 'labs/lab-001-lennard-jones/**'
+      - '.github/workflows/lab-001.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: labs/lab-001-lennard-jones
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python simulation.py

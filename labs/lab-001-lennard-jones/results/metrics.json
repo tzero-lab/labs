@@ -1,0 +1,20 @@
+{
+  "default": {
+    "dt": 0.002,
+    "duration": 10,
+    "initial_energy": -0.5516229478833033,
+    "max_relative_energy_error": 0.00010688204736833119,
+    "max_total_momentum": 0,
+    "min_distance": 1.0305461093917743,
+    "max_distance": 1.35
+  },
+  "refined": {
+    "dt": 0.001,
+    "duration": 10,
+    "initial_energy": -0.5516229478833033,
+    "max_relative_energy_error": 0.00002671907719095532,
+    "max_total_momentum": 0,
+    "min_distance": 1.0305492061351773,
+    "max_distance": 1.35
+  }
+}
