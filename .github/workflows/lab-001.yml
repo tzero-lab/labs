@@ -13,6 +13,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: labs/lab-001-lennard-jones
@@ -21,6 +22,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements.txt nbconvert==7.17.1 ipykernel==7.2.0
       - run: python -m unittest discover -s tests -v
       - run: python simulation.py
+      - name: Execute notebook in a fresh kernel
+        run: jupyter nbconvert --to notebook --execute notebook.ipynb --output notebook-executed.ipynb --ExecutePreprocessor.timeout=120 --ExecutePreprocessor.kernel_name=python3
+      - name: Compare notebook and reference solver
+        run: |
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          a = json.loads(Path('lab001_artifacts/metrics.json').read_text())
+          b = json.loads(Path('results/metrics.json').read_text())
+          for case in ('default', 'refined'):
+              for key, value in b[case].items():
+                  assert math.isclose(a[case][key], value, rel_tol=1e-8, abs_tol=1e-12), (case, key)
+          assert a['error_ratio'] < 0.35
+          print('Notebook and reference metrics agree.')
+          PY
+      - name: Retain scientific artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lab-001-reproduction
+          path: |
+            labs/lab-001-lennard-jones/notebook-executed.ipynb
+            labs/lab-001-lennard-jones/lab001_artifacts/
+            labs/lab-001-lennard-jones/results/
+          if-no-files-found: error
+          retention-days: 30
