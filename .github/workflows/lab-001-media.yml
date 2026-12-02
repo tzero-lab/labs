@@ -1,5 +1,11 @@
 name: LAB-001 media preview
 on:
+  push:
+    branches:
+      - 'media/lab-001-preview-v0.1'
+    paths:
+      - 'labs/lab-001-lennard-jones/media/**'
+      - '.github/workflows/lab-001-media.yml'
   pull_request:
     paths:
       - 'labs/lab-001-lennard-jones/media/**'
