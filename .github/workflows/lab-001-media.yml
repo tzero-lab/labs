@@ -16,7 +16,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: labs/lab-001-lennard-jones
@@ -29,27 +29,17 @@ jobs:
       - run: python -m pip install -r requirements.txt manim==0.19.0
       - run: python -m unittest discover -s tests -v
       - run: python simulation.py
-      - run: python -m manim -r 1080,1920 --fps 30 --media_dir preview media/lab001.py Lab001
-      - name: Inspect and package preview
+      - run: python -m manim -r 1080,1920 --fps 30 --media_dir preview media/lab001_v21.py Lab001V21
+      - name: Inspect and package editorial candidate
         run: |
           mkdir -p delivery
-          video=$(find preview -name Lab001.mp4 -type f | head -n1)
+          video=$(find preview -name Lab001V21.mp4 -type f | head -n1)
           test -n "$video"
-          ffmpeg -v error -i "$video" -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart -an delivery/LAB-001-preview.mp4
-          ffprobe -v error -show_format -show_streams -of json delivery/LAB-001-preview.mp4 > delivery/video.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          from fractions import Fraction
-          streams=json.loads(Path('delivery/video.json').read_text())['streams']
-          video=next(s for s in streams if s['codec_type']=='video')
-          assert (video['width'],video['height'])==(1080,1920)
-          assert Fraction(video['r_frame_rate'])==30
-          assert video['codec_name']=='h264'
-          PY
+          ffmpeg -v error -i "$video" -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart -an delivery/LAB-001-v21-candidate.mp4
+          python media/review_v21.py
           cp results/metrics.json delivery/
           git rev-parse HEAD > delivery/source-sha.txt
-          (cd delivery && sha256sum *.mp4 *.json source-sha.txt > SHA256SUMS)
+          (cd delivery && sha256sum *.mp4 *.json *.png source-sha.txt > SHA256SUMS)
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: lab-001-media-preview

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "version": "2.1-candidate",
+  "duration_seconds": 90,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "beats": [
+    {
+      "id": "hook",
+      "start": 0,
+      "end": 6
+    },
+    {
+      "id": "model",
+      "start": 6,
+      "end": 18
+    },
+    {
+      "id": "algebra",
+      "start": 18,
+      "end": 34
+    },
+    {
+      "id": "notebook",
+      "start": 34,
+      "end": 48
+    },
+    {
+      "id": "step",
+      "start": 48,
+      "end": 60
+    },
+    {
+      "id": "simulation",
+      "start": 60,
+      "end": 78
+    },
+    {
+      "id": "verification",
+      "start": 78,
+      "end": 90
+    }
+  ],
+  "frames": [
+    3,
+    10,
+    16,
+    21,
+    29,
+    35,
+    40,
+    46,
+    52,
+    57,
+    64,
+    72,
+    81,
+    85,
+    89
+  ],
+  "visual_approval": "PENDING",
+  "native_colab_capture": "PENDING",
+  "native_excel_capture": "PENDING"
+}
