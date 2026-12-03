@@ -1,0 +1,74 @@
+name: LAB-001 media preview
+on:
+  push:
+    branches:
+      - 'media/lab-001-preview-v0.1'
+    paths:
+      - 'labs/lab-001-lennard-jones/media/**'
+      - '.github/workflows/lab-001-media.yml'
+  pull_request:
+    paths:
+      - 'labs/lab-001-lennard-jones/media/**'
+      - '.github/workflows/lab-001-media.yml'
+  workflow_dispatch:
+concurrency:
+  group: lab001-media-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: labs/lab-001-lennard-jones
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev pkg-config texlive-latex-extra texlive-fonts-recommended texlive-science dvisvgm
+      - run: python -m pip install -r requirements.txt manim==0.19.0
+      - run: python -m unittest discover -s tests -v
+      - run: python simulation.py
+      - run: python -m manim -r 1080,1920 --fps 30 --media_dir preview media/lab001_v21.py Lab001V21
+      - name: Inspect and package editorial candidate
+        run: |
+          mkdir -p delivery
+          video=$(find preview -name Lab001V21.mp4 -type f | head -n1)
+          test -n "$video"
+          ffmpeg -v error -i "$video" -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart -an delivery/LAB-001-v21-candidate.mp4
+          python media/review_v21.py
+          cp results/metrics.json delivery/
+          git rev-parse HEAD > delivery/source-sha.txt
+          (cd delivery && sha256sum *.mp4 *.json *.png source-sha.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: lab-001-media-preview
+          path: labs/lab-001-lennard-jones/delivery/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Remotion for comparison
+        working-directory: labs/lab-001-lennard-jones/media/remotion
+        run: npm install --no-audit --no-fund
+      - name: Compose 15-second A/B test
+        run: |
+          mkdir -p media/remotion/public hybrid
+          ffmpeg -v error -ss 29 -i delivery/LAB-001-v21-candidate.mp4 -t 15 -an -c:v libx264 -pix_fmt yuv420p -crf 18 media/remotion/public/manim-excerpt.mp4
+          cp media/remotion/public/manim-excerpt.mp4 hybrid/manim-excerpt.mp4
+          cd media/remotion
+          npx --no-install remotion render index.jsx Lab001Pilot ../../hybrid/remotion-pilot.mp4 --codec=h264 --muted --concurrency=2
+          cp package-lock.json ../../hybrid/
+          cd ../..
+          ffprobe -v error -show_streams -show_format -of json hybrid/remotion-pilot.mp4 > hybrid/remotion.json
+          (cd hybrid && sha256sum *.mp4 *.json > SHA256SUMS)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: lab-001-hybrid-ab-test
+          path: labs/lab-001-lennard-jones/hybrid/
+          if-no-files-found: error
+          retention-days: 30
