@@ -63,15 +63,27 @@ class Lab001V21(Scene):
         sep=ValueTracker(1.35); clock=ValueTracker(0)
         center=np.array([0.,2.85,0]); scale=3.45
         fr=lambda q:24*(2*q**-13-q**-7)
-        dot=lambda sign: Dot(center+RIGHT*sign*scale*sep.get_value()/2,radius=.21,color=INK)
-        a=always_redraw(lambda:dot(-1)); b=always_redraw(lambda:dot(1))
+        # Engraved schematic particles; layers are illustrative, not electron densities.
+        def particle(sign):
+            rings=VGroup(*[Circle(radius=.34+j*.045,stroke_width=.7,stroke_color="#A8AAA0",stroke_opacity=.20-j*.04) for j in range(4)])
+            body=Circle(radius=.31,stroke_color="#E4DFD0",stroke_width=1.4,fill_color="#626762",fill_opacity=1)
+            shading=VGroup(*[Circle(radius=.275-j*.036,stroke_width=0,fill_color=interpolate_color(ManimColor("#858980"),ManimColor("#F3F0E8"),j/7),fill_opacity=1).shift(UL*(.018*j)) for j in range(7)])
+            contours=VGroup(*[Arc(radius=rad,start_angle=PI*.99,angle=PI*.65,stroke_color="#333B38",stroke_width=.8,stroke_opacity=.45) for rad in (.23,.27)])
+            highlight=Arc(radius=.265,start_angle=PI*.28,angle=PI*.47,stroke_color=INK,stroke_width=1.5,stroke_opacity=.75)
+            group=VGroup(rings,body,shading,contours,highlight)
+            group.move_to(center+RIGHT*sign*scale*sep.get_value()/2)
+            group.add_updater(lambda m:m.move_to(center+RIGHT*sign*scale*sep.get_value()/2))
+            return group
+        a=particle(-1); b=particle(1)
         def vectors():
-            f=fr(sep.get_value()); length=min(.72,.12+.16*abs(f))
-            if abs(f)<.025:return VGroup()
+            f=fr(sep.get_value())
+            if abs(f)<.015:return VGroup()
+            # Compressed monotonic length scale, with exact force shown in the table.
+            length=.92*(1-np.exp(-abs(f)/3.5))
             color=ORANGE if f>0 else BLUE
-            return VGroup(*[Arrow(center+RIGHT*s*scale*sep.get_value()/2+UP*.43,center+RIGHT*(s*scale*sep.get_value()/2+s*np.sign(f)*length)+UP*.43,buff=0,stroke_width=3,max_tip_length_to_length_ratio=.28,color=color) for s in (-1,1)])
+            return VGroup(*[Arrow(center+RIGHT*s*scale*sep.get_value()/2+UP*.59,center+RIGHT*(s*scale*sep.get_value()/2+s*np.sign(f)*length)+UP*.59,buff=0,stroke_width=3,max_tip_length_to_length_ratio=.28,color=color) for s in (-1,1)])
         arrows=always_redraw(vectors)
-        measure=always_redraw(lambda:VGroup(Line(a.get_center()+DOWN*.4,b.get_center()+DOWN*.4,color=MUTED,stroke_width=1),Line(a.get_center()+DOWN*.32,a.get_center()+DOWN*.48,color=MUTED,stroke_width=1),Line(b.get_center()+DOWN*.32,b.get_center()+DOWN*.48,color=MUTED,stroke_width=1)))
+        measure=always_redraw(lambda:VGroup(Line(a.get_center()+DOWN*.55,b.get_center()+DOWN*.55,color=MUTED,stroke_width=1),Line(a.get_center()+DOWN*.49,a.get_center()+DOWN*.61,color=MUTED,stroke_width=1),Line(b.get_center()+DOWN*.49,b.get_center()+DOWN*.61,color=MUTED,stroke_width=1)))
         dist_label=math(r"r^*",30).move_to([-.55,2.03,0])
         dist_value=DecimalNumber(1.35,num_decimal_places=3,font_size=30,color=INK).move_to([.35,2.03,0])
         dist_value.add_updater(lambda m:m.set_value(sep.get_value()))
@@ -82,49 +94,102 @@ class Lab001V21(Scene):
         self.play(sep.animate.set_value(1.35),run_time=1.2)
         end_at(6)
 
-        # 6–18: model and linked potential curve.
-        self.play(Transform(head,title("One interaction")),run_time=.55)
-        eq=math(r"U^*=4[(r^*)^{-12}-(r^*)^{-6}]",43).move_to([0,.95,0])
-        self.play(Write(eq),run_time=1.2)
-        ax=axes([1,1.8,.2],[-4,4,2],-1.85,3.8)
-        xs=np.linspace(1,1.8,241)
-        rep=trace(ax,xs,4*xs**-12,ORANGE); att=trace(ax,xs,-4*xs**-6,BLUE)
-        total=trace(ax,xs,potential(xs),INK)
-        labs=VGroup(text("repulsive",23,ORANGE),text("attractive",23,BLUE)).arrange(RIGHT,buff=.65).move_to([0,-4.35,0])
-        self.play(Create(ax),FadeIn(labs),run_time=.85)
-        self.play(Create(rep),Create(att),run_time=1.7)
-        self.play(Create(total),rep.animate.set_opacity(.24),att.animate.set_opacity(.24),run_time=1.4)
+        # 6–18: one linked notebook figure. Controlled distance sweep, not time integration.
+        self.play(Transform(head,title("Distance changes the force")),run_time=.45)
+        note_page=paper(.78,1.5)
+        eq=fit(MathTex(r"U^*=4[",r"(r^*)^{-12}",r"-",r"(r^*)^{-6}",r"]",font_size=43,color=PEN),5.95).move_to([.08,1.04,0])
+        eq[1].set_color("#A45A2A"); eq[3].set_color("#2B6684")
+        ann=VGroup(Text("short-range repulsion",font="DejaVu Serif",font_size=19,color="#A45A2A"),Text("attraction",font="DejaVu Serif",font_size=19,color="#2B6684")).arrange(RIGHT,buff=.6).move_to([.05,.47,0])
+        def inkline(x1,x2,y,color):
+            xx=np.linspace(x1,x2,25)
+            return VMobject(color=color,stroke_width=1.9).set_points_as_corners([np.array([x,y+.012*np.sin(j*1.3),0]) for j,x in enumerate(xx)])
+        notes_underline=VGroup(inkline(-2.9,-.15,.22,"#A45A2A"),inkline(.25,2.55,.22,"#2B6684"))
+        self.play(FadeIn(note_page,shift=UP*.1),Write(eq),run_time=.85)
+        self.play(Write(ann),Create(notes_underline),run_time=.6)
+        # Full-width graph and full-width table, rather than tiny side-by-side panels.
+        ax=axes([1,1.6,.2],[-1.5,.5,.5],-1.48,2.05)
         req=2**(1/6)
-        marker=always_redraw(lambda:Dot(ax.c2p(sep.get_value(),float(potential(sep.get_value()))),radius=.075,color=ORANGE if sep.get_value()<req else BLUE))
+        xr=np.linspace(1,req,90); xa=np.linspace(req,1.6,190)
+        rep=trace(ax,xr,potential(xr),ORANGE); att=trace(ax,xa,potential(xa),BLUE)
         eqpoint=Dot(ax.c2p(req,-1),radius=.065,color=INK)
-        eqtag=math(r"r^*_{\rm eq}=2^{1/6}",29).move_to([0,-4.95,0])
+        eqguide=DashedLine(ax.c2p(req,-1.5),ax.c2p(req,-1),color=MUTED,dash_length=.055,stroke_width=1)
+        graphlabels=VGroup(math(r"U^*",27).move_to([-3.05,-.22,0]),math(r"r^*",27).move_to([3.17,-2.75,0]),math(r"r^*_{\rm eq}=2^{1/6}",25).move_to([-1.42,-2.87,0]))
+        self.play(Create(ax),FadeIn(graphlabels),run_time=.8)
+        self.play(Create(rep),Create(att),Create(eqguide),FadeIn(eqpoint),run_time=1.05)
+        marker=always_redraw(lambda:VGroup(DashedLine(ax.c2p(sep.get_value(),-1.5),ax.c2p(sep.get_value(),float(potential(sep.get_value()))),stroke_width=1.2,dash_length=.045,color=MUTED),Dot(ax.c2p(sep.get_value(),float(potential(sep.get_value()))),radius=.095,color=ORANGE if fr(sep.get_value())>.015 else BLUE if fr(sep.get_value())<-.015 else INK)))
         self.add(marker)
-        self.play(FadeIn(eqpoint),Write(eqtag),sep.animate.set_value(req),run_time=1.3)
-        self.play(sep.animate.set_value(1.04),run_time=1.1)
-        self.play(sep.animate.set_value(1.35),run_time=1.1)
+        # Sample values recomputed from the checked-out solver; no fictional time steps.
+        table_page=paper(-4.32,2.48)
+        table_title=Text("DISTANCE SWEEP",font="DejaVu Sans Mono",font_size=18,color=PEN).move_to([-1.62,-3.29,0])
+        cols=[-2.14,.04,2.18]
+        headers=VGroup(*[math(v,29,PEN).move_to([x,-3.68,0]) for v,x in zip([r"r^*",r"U^*",r"F_r^*"],cols)])
+        table_lines=VGroup(*[Line([-3.05,y,0],[3.1,y,0],color="#A9AAA0",stroke_width=.8) for y in (-3.92,-4.38,-4.84,-5.30)])
+        cases=[1.35,req,1.05]; rows=[]; highlights=[]
+        for i,q in enumerate(cases):
+            energy=float(potential(q))
+            force=float(forces(np.array([[q,0.],[0.,0.]]))[0,0])
+            assert abs(force-fr(q))<1e-10
+            if abs(force)<1e-12:force=0.
+            y=-4.14-i*.46
+            row=VGroup(*[Text(value,font="DejaVu Sans Mono",font_size=23,color=PEN).move_to([x,y,0]) for value,x in zip([f"{q:.3f}",f"{energy:.4f}",f"{force:+.3f}" if force else "0.000"],cols)])
+            tint="#2B6684" if force<0 else "#A45A2A" if force>0 else "#687F67"
+            row[2].set_color(tint)
+            hi=Rectangle(width=6.14,height=.39,stroke_color=tint,stroke_width=1.1,fill_color=tint,fill_opacity=.10).move_to([.02,y,0])
+            rows.append(row);highlights.append(hi)
+        self.play(FadeIn(table_page),FadeIn(VGroup(table_title,headers,table_lines)),run_time=.55)
+        self.play(Create(highlights[0]),Write(rows[0]),run_time=.6)
+        self.play(sep.animate.set_value(req),run_time=1.5,rate_func=smooth)
+        self.play(FadeOut(highlights[0]),Create(highlights[1]),Write(rows[1]),run_time=.65)
+        self.play(sep.animate.set_value(1.05),run_time=1.45,rate_func=smooth)
+        self.play(FadeOut(highlights[1]),Create(highlights[2]),Write(rows[2]),run_time=.65)
+        # Return toward equilibrium, no claim of physical-time dynamics in this sweep.
+        self.play(sep.animate.set_value(req),run_time=1.0,rate_func=smooth)
         end_at(18)
 
-        # 18–34: ruled paper with semantic algebra transformations.
-        self.play(FadeOut(VGroup(eq,ax,rep,att,total,labs,eqpoint,eqtag,marker)),Transform(head,title("From energy to force")),run_time=.6)
-        page=paper(-1.7,6.3)
-        note=text("DERIVATION",21,PEN).move_to([-2.35,1.08,0])
-        self.play(FadeIn(page,shift=UP*.15),Write(note),run_time=.6)
-        rows=[
-            r"U(r)=4\varepsilon(\sigma^{12}r^{-12}-\sigma^6r^{-6})",
-            r"F_r=-\frac{dU}{dr}",
-            r"F_r=-4\varepsilon[-12\sigma^{12}r^{-13}+6\sigma^6r^{-7}]",
-            r"F_r=24\varepsilon(2\sigma^{12}r^{-13}-\sigma^6r^{-7})",
-            r"r^*=r/\sigma,\quad F_r^*=F_r\sigma/\varepsilon",
-            r"F_r^*=24[2(r^*)^{-13}-(r^*)^{-7}]",
-            r"\mathbf F_1^*=F_r^*\frac{\mathbf x_1^*-\mathbf x_2^*}{r^*}",
+        # 18–34: algebra on a single ruled sheet, with space reclaimed for reduced units.
+        self.play(FadeOut(VGroup(note_page,eq,ann,notes_underline,ax,rep,att,eqguide,eqpoint,graphlabels,marker,table_page,table_title,headers,table_lines,*rows,highlights[2])),Transform(head,title("From energy to force")),run_time=.6)
+        page=paper(-1.65,6.4)
+        note=Text("DERIVATION",font="DejaVu Sans Mono",font_size=18,color=PEN).move_to([-2.27,1.1,0])
+        self.play(FadeIn(page,shift=UP*.15),Write(note),run_time=.55)
+        # Split at valid TeX tokens so TransformMatchingTex can preserve the algebra.
+        def algebra(parts,y,size=37,colors=None):
+            m=fit(MathTex(*parts,font_size=size,color=PEN),5.97).move_to([.12,y,0])
+            for j,color in (colors or {}).items():m[j].set_color(color)
+            return m
+        warm="#A45A2A"; cool="#2B6684"
+        ms=[
+            algebra([r"U(r)=",r"4\varepsilon",r"(",r"\sigma^{12}r^{-12}",r"-",r"\sigma^6r^{-6}",r")"],.43,38,{3:warm,5:cool}),
+            algebra([r"F_r=",r"-\frac{dU}{dr}"],-.36,43),
+            algebra([r"=-4\varepsilon",r"\frac{d}{dr}",r"(",r"\sigma^{12}r^{-12}",r"-",r"\sigma^6r^{-6}",r")"],-1.17,34,{3:warm,5:cool}),
+            algebra([r"=-4\varepsilon",r"[",r"-12\sigma^{12}r^{-13}",r"+",r"6\sigma^6r^{-7}",r"]"],-2.77,35,{2:warm,4:cool}),
+            algebra([r"F_r=",r"24\varepsilon",r"(",r"2\sigma^{12}r^{-13}",r"-",r"\sigma^6r^{-7}",r")"],-3.73,36,{3:warm,5:cool}),
         ]
-        ms=[math(s,34,PEN,5.95).move_to([.12,.46-i*.72,0]) for i,s in enumerate(rows)]
-        self.play(Write(ms[0]),run_time=1.15)
-        for i in range(1,len(ms)):
-            self.play(TransformMatchingTex(ms[i-1].copy(),ms[i],transform_mismatches=True),run_time=1.25)
-            self.wait(.35)
-        answer=SurroundingRectangle(ms[-1],color="#387B9C",buff=.12,stroke_width=1.6)
-        self.play(Create(answer),run_time=.65)
+        rule=algebra([r"\frac{d}{dr}r^n=",r"nr^{n-1}"],-1.97,29)
+        rule[1].set_color(cool)
+        self.play(Write(ms[0]),run_time=.95)
+        self.play(Write(ms[1]),run_time=.9)
+        self.play(TransformMatchingTex(ms[0].copy(),ms[2],transform_mismatches=True),run_time=1.2)
+        self.play(Write(rule),run_time=.75)
+        self.play(TransformMatchingTex(ms[2].copy(),ms[3],transform_mismatches=True),run_time=1.3)
+        self.play(TransformMatchingTex(ms[3].copy(),ms[4],transform_mismatches=True),run_time=1.25)
+        mark=inkline(-2.65,2.65,-4.10,cool)
+        self.play(Create(mark),run_time=.4)
+        self.wait(.4)
+        self.play(FadeOut(VGroup(*ms[:4],rule,mark)),ms[4].animate.move_to([.12,.45,0]),run_time=.75)
+        units=algebra([r"r^*=\frac r\sigma",r",\quad F_r^*=\frac{F_r\sigma}{\varepsilon}"],-.64,35)
+        radial=algebra([r"F_r^*=",r"24",r"[",r"2(r^*)^{-13}",r"-",r"(r^*)^{-7}",r"]"],-1.72,38,{3:warm,5:cool})
+        vec=algebra([r"\mathbf F_1^*=",r"F_r^*",r"\frac{\mathbf x_1^*-\mathbf x_2^*}{r^*}"],-2.72,36)
+        final=algebra([r"\mathbf F_1^*=",r"24",r"[",r"2(r^*)^{-14}",r"-",r"(r^*)^{-8}",r"]",r"\mathbf d^*"],-3.73,35,{3:warm,5:cool})
+        self.play(Write(units),run_time=.85)
+        self.play(TransformMatchingTex(ms[4].copy(),radial,transform_mismatches=True),run_time=1.35)
+        self.play(Write(vec),run_time=1.0)
+        self.play(TransformMatchingTex(radial.copy(),final,transform_mismatches=True),run_time=1.35)
+        dnote=algebra([r"\mathbf d^*=\mathbf x_1^*-\mathbf x_2^*",r",\quad \mathbf F_2^*=-\mathbf F_1^*"],-4.45,27)
+        self.play(Write(dnote),run_time=.8)
+        answer=SurroundingRectangle(final,color=cool,buff=.11,stroke_width=1.6)
+        self.play(Create(answer),run_time=.4)
+        # Keep the final equation visible through the transition into the literal notebook code.
+        ms=[ms[4],units,radial,vec,final,dnote]
         end_at(34)
 
         # 34–48: real notebook source, reconstructed cell, actual computation.
